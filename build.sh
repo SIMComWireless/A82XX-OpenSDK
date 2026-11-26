@@ -56,7 +56,7 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # and kernel/. Deliberately independent of build.bat - each script carries its
 # own path, nothing is derived from the other or from where this file sits.
 # Set it to wherever the SDK lives on the Linux box.
-SDK_DIR="/home/zhenyu/Jack/A8272E/2508027B01V01A8272M7B_SDK_260826/simcom_sdk"
+SDK_DIR="../simcom_sdk"
 
 # Leave APP_TARGET empty to detect the module from $SDK_DIR/kernel/.
 # Set it explicitly to build for a specific module.
@@ -503,6 +503,34 @@ if [ ! -d "$CROSS_BIN" ] && [ ! -f "$CROSS_ZIP" ]; then
     exit 1
 fi
 
+# toolchain.cmake names the compiler as a bare "arm-none-eabi-gcc"
+# (configs/ASR/toolchain.cmake:4-6) and the link rule invokes CMAKE_LINKER
+# directly, with -NOSTDLIB among the flags (CMakeLists.txt:89). build.py only
+# *appends* the toolchain bin (build.py:118), so a distro arm-none-eabi-ld
+# already in /usr/bin is the one CMake records. That ld treats -N as the short
+# option --omagic and rejects -NOSTDLIB ("unable to disambiguate: -NOSTDLIB
+# (did you mean --NOSTDLIB ?)"), and the objects would be built by the distro
+# gcc while the link still pulls the SDK's GCC 9.2.1 libgcc
+# (configs/ASR/build_component.cmake:3). Put the SDK compiler in front, the
+# same way tools/linux is put in front for lzma below. The entry has to be
+# absolute. SDK_DIR is often relative ("../simcom_sdk"), and a relative PATH
+# entry is resolved against the cwd at lookup time. build.py chdirs into
+# output/<module>/APP before it runs cmake (build.py:677), and from there
+# "../simcom_sdk/tools/..." does not exist, so /usr/bin/arm-none-eabi-ld wins.
+# command -v in this script still prints the relative SDK gcc, because this
+# script has not chdir'd yet, which is what makes the broken PATH look fine
+# in the log. CMake caches the absolute
+# linker it found, so a tree already configured against /usr/bin keeps the
+# distro linker until "./build.sh rebuild" deletes the APP directory
+# (build.py clean_app) and configures again.
+if [ "$TOOLS_PLAT" = "linux" ] && [ -d "$CROSS_BIN" ]; then
+    CROSS_BIN_ABS="$(cd "$CROSS_BIN" && pwd)"
+    PATH="$CROSS_BIN_ABS:$PATH"
+    export PATH
+    CROSS_GCC=$(command -v arm-none-eabi-gcc 2>/dev/null)
+    echo " Cross    : ${CROSS_GCC:-$CROSS_BIN_ABS} ahead of PATH"
+fi
+
 # Ninja. This one has no fallback: build.py hardcodes the generator
 # (build.py:81-82 - it configures with "cmake -G Ninja" and then builds with
 # "ninja -j <n>"), and the only ninja binary in the release is
@@ -603,7 +631,11 @@ if [ "$TOOLS_PLAT" = "linux" ]; then
         fi
     done
     if [ -n "$PACK_SDK" ]; then
-        PATH="$SDK_DIR/tools/linux:$PATH"
+        # Absolute for the same reason as CROSS_BIN above: ninja's cwd is
+        # output/<module>/APP, so a relative tools/linux is missed and
+        # /usr/bin/lzma (xz-utils) wins.
+        TOOLS_LINUX_ABS="$(cd "$SDK_DIR/tools/linux" && pwd)"
+        PATH="$TOOLS_LINUX_ABS:$PATH"
         export PATH
         echo " Packaging:$PACK_SDK from tools/linux, ahead of PATH"
     fi

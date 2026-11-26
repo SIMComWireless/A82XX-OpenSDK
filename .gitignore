@@ -3,3 +3,9 @@ output/
 
 # Scratch left behind by the configuration tools.
 *.log
+# Added by code-review-graph
+.code-review-graph/
+
+.cursor
+.venv
+.vscode
