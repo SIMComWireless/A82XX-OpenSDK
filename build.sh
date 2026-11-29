@@ -56,7 +56,7 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # and kernel/. Deliberately independent of build.bat - each script carries its
 # own path, nothing is derived from the other or from where this file sits.
 # Set it to wherever the SDK lives on the Linux box.
-SDK_DIR="../simcom_sdk"
+SDK_DIR="simcom_sdk"
 
 # Leave APP_TARGET empty to detect the module from $SDK_DIR/kernel/.
 # Set it explicitly to build for a specific module.

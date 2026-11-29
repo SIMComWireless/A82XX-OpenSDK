@@ -9,3 +9,4 @@ output/
 .cursor
 .venv
 .vscode
+simcom_sdk

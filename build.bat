@@ -30,7 +30,7 @@ REM ============================================================================
 
 
 REM ---- The only path you normally need to change ----------------------------
-set "SDK_DIR=D:\SIMCom\projects\A8272E\simcom_sdk"
+set "SDK_DIR=simcom_sdk"
 
 REM Leave APP_TARGET empty to detect the module from %SDK_DIR%\kernel\.
 REM Set it explicitly to build for a specific module.
