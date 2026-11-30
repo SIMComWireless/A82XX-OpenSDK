@@ -8,13 +8,13 @@
 
 #include <anj/core.h>
 #include <anj/defs.h>
-#include <anj/dm/device_object.h>
 #include <anj/dm/security_object.h>
 #include <anj/dm/server_object.h>
 
 #include "anjay_demo.h"
 #include "app_config.h"
 #include "connectivity_monitor_object.h"
+#include "device_object.h"
 #include "sal_log.h"
 #include "sal_os.h"
 #include "simcom_demo_init.h"
@@ -27,7 +27,6 @@
 
 
 static anj_t g_anj;
-static anj_dm_device_obj_t g_device;
 static anj_dm_server_obj_t g_server;
 static anj_dm_security_obj_t g_security;
 static char g_uri[64];
@@ -195,7 +194,6 @@ static void on_conn_status(void *arg, anj_t *anj, anj_conn_status_t status)
 static int session_start(const char *ip)
 {
     anj_configuration_t config;
-    anj_dm_device_object_init_t device_cfg;
     anj_dm_security_instance_init_t security_inst;
     anj_dm_server_instance_init_t server_inst;
     static const anj_net_socket_configuration_t net_cfg = {
@@ -203,11 +201,9 @@ static int session_start(const char *ip)
     };
 
     memset(&g_anj, 0, sizeof(g_anj));
-    memset(&g_device, 0, sizeof(g_device));
     memset(&g_server, 0, sizeof(g_server));
     memset(&g_security, 0, sizeof(g_security));
     memset(&config, 0, sizeof(config));
-    memset(&device_cfg, 0, sizeof(device_cfg));
     memset(&security_inst, 0, sizeof(security_inst));
     memset(&server_inst, 0, sizeof(server_inst));
 
@@ -217,10 +213,6 @@ static int session_start(const char *ip)
     config.endpoint_name = ANJAY_ENDPOINT_NAME;
     config.connection_status_cb = on_conn_status;
     config.net_socket_cfg = &net_cfg;
-
-    device_cfg.manufacturer = "SIMCOM";
-    device_cfg.model_number = "A8272E";
-    device_cfg.firmware_version = "0.1";
 
     security_inst.ssid = 1;
     security_inst.server_uri = g_uri;
@@ -236,7 +228,7 @@ static int session_start(const char *ip)
     }
     anj_dm_server_obj_init(&g_server);
     anj_dm_security_obj_init(&g_security);
-    if (anj_dm_device_obj_install(&g_anj, &g_device, &device_cfg) != 0
+    if (anj_dm_add_obj(&g_anj, device_object_get()) != 0
             || anj_dm_server_obj_add_instance(&g_server, &server_inst) != 0
             || anj_dm_security_obj_add_instance(&g_security, &security_inst) != 0
             || anj_dm_security_obj_install(&g_anj, &g_security) != 0

@@ -67,6 +67,7 @@ list(APPEND ANJ_SOURCES
     ${ANJ_PORT}/anj_udp.c
     ${ANJ_APP}/anjay_demo.c
     ${ANJ_APP}/objects/connectivity_monitor_object.c
+    ${ANJ_APP}/objects/device_object.c
 )
 list(LENGTH ANJ_SOURCES ANJ_SOURCE_COUNT)
 message(STATUS "Anjay Lite sources: ${ANJ_SOURCE_COUNT}")
