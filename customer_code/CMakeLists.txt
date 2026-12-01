@@ -68,6 +68,7 @@ list(APPEND ANJ_SOURCES
     ${ANJ_APP}/anjay_demo.c
     ${ANJ_APP}/objects/connectivity_monitor_object.c
     ${ANJ_APP}/objects/device_object.c
+    ${ANJ_APP}/objects/firmware_update.c
 )
 list(LENGTH ANJ_SOURCES ANJ_SOURCE_COUNT)
 message(STATUS "Anjay Lite sources: ${ANJ_SOURCE_COUNT}")
@@ -77,6 +78,7 @@ set(ANJ_INC_PATHS
     ${CMAKE_CURRENT_SOURCE_DIR}/inc
     ${ANJ_APP}/objects
     ${SIMCOM_PUBLIC_DIR}/AL/sAPI             # simcom_network.h
+    ${SIMCOM_PUBLIC_DIR}/HAL/inc             # hal_sc_app_updater.h
     ${DEMO_DIR}                              # userspaceConfig.h
     ${DEMO_V2_DIR}                           # simcom_demo_init.h
     ${SIMCOM_PUBLIC_DIR}/AL/cmd_ui_protocol  # demo_protocol_parser.h

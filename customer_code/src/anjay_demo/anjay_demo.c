@@ -15,6 +15,7 @@
 #include "app_config.h"
 #include "connectivity_monitor_object.h"
 #include "device_object.h"
+#include "firmware_update.h"
 #include "sal_log.h"
 #include "sal_os.h"
 #include "simcom_demo_init.h"
@@ -233,7 +234,10 @@ static int session_start(const char *ip)
             || anj_dm_security_obj_add_instance(&g_security, &security_inst) != 0
             || anj_dm_security_obj_install(&g_anj, &g_security) != 0
             || anj_dm_server_obj_install(&g_anj, &g_server) != 0
-            || anj_dm_add_obj(&g_anj, connectivity_monitor_object_get()) != 0) {
+            || anj_dm_add_obj(&g_anj, connectivity_monitor_object_get()) != 0
+            || fw_update_object_install(&g_anj,
+                                        DEVICE_OBJECT_DEFAULT_FIRMWARE_VERSION,
+                                        ANJAY_ENDPOINT_NAME) != 0) {
         session_stop();
         return -1;
     }
@@ -292,6 +296,7 @@ static void anjay_demo_task(void *args)
         }
 
         anj_core_step(&g_anj);
+        fw_update_check();
         if (g_status == ANJ_CONN_STATUS_FAILURE) {
             LOG_ERROR("lwm2m registration failed");
             session_stop();
