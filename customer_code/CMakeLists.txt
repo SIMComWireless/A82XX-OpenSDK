@@ -67,6 +67,7 @@ list(APPEND ANJ_SOURCES
     ${ANJ_PORT}/anj_udp.c
     ${ANJ_APP}/anjay_demo.c
     ${ANJ_APP}/objects/apn_connection_profile.c
+    ${ANJ_APP}/objects/bearer_selection.c
     ${ANJ_APP}/objects/connectivity_monitor_object.c
     ${ANJ_APP}/objects/device_object.c
     ${ANJ_APP}/objects/firmware_update.c
