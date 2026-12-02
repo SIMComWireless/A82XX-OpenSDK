@@ -22,7 +22,7 @@
 
 
 #define APN_OID 11
-#define APN_STR_MAX 100
+#define STR_LEN_MAX 64
 
 enum {
     RID_PROFILE_NAME = 0,
@@ -57,27 +57,27 @@ enum {
 static const anj_riid_t g_one_inst[] = { 0 };
 
 typedef struct {
-    char profile_name[APN_STR_MAX];
-    char apn[APN_STR_MAX];
+    char profile_name[STR_LEN_MAX];
+    char apn[STR_LEN_MAX];
     bool auto_select_apn;
     bool enable_status;
     int64_t auth_type;
-    char user_name[APN_STR_MAX];
-    char secret[APN_STR_MAX];
-    char reconnect_schedule[APN_STR_MAX];
-    char validity[APN_STR_MAX];
+    char user_name[STR_LEN_MAX];
+    char secret[STR_LEN_MAX];
+    char reconnect_schedule[STR_LEN_MAX];
+    char validity[STR_LEN_MAX];
     int64_t conn_est_time;
     int64_t conn_est_result;
     int64_t conn_est_reject_cause;
     int64_t conn_end_time;
     int64_t total_bytes_sent;
     int64_t total_bytes_received;
-    char ip_address[APN_STR_MAX];
-    char prefix_length[APN_STR_MAX];
-    char subnet_mask[APN_STR_MAX];
-    char gateway[APN_STR_MAX];
-    char primary_dns[APN_STR_MAX];
-    char secondary_dns[APN_STR_MAX];
+    char ip_address[STR_LEN_MAX];
+    char prefix_length[STR_LEN_MAX];
+    char subnet_mask[STR_LEN_MAX];
+    char gateway[STR_LEN_MAX];
+    char primary_dns[STR_LEN_MAX];
+    char secondary_dns[STR_LEN_MAX];
     int64_t qci;
     anj_objlnk_value_t vendor_ext;
     int64_t total_packets_sent;
@@ -247,31 +247,21 @@ static const anj_dm_res_t RES[RID_COUNT] = {
     }
 };
 
-static void copy_str(char *dst, const char *src)
-{
-    size_t i;
-
-    for (i = 0; i + 1 < APN_STR_MAX && src[i] != '\0'; i++) {
-        dst[i] = src[i];
-    }
-    dst[i] = '\0';
-}
-
 static void set_defaults(apn_profile_t *data)
 {
     memset(data, 0, sizeof(*data));
-    copy_str(data->profile_name, "default");
-    copy_str(data->apn, "internet");
-    copy_str(data->user_name, "user");
-    copy_str(data->secret, "secret");
-    copy_str(data->reconnect_schedule, "10,60,600,3600,86400");
-    copy_str(data->validity, "234,15");
-    copy_str(data->ip_address, "192.0.2.10");
-    copy_str(data->prefix_length, "64");
-    copy_str(data->subnet_mask, "255.255.255.0");
-    copy_str(data->gateway, "192.0.2.1");
-    copy_str(data->primary_dns, "192.0.2.53");
-    copy_str(data->secondary_dns, "192.0.2.54");
+    strncpy(data->profile_name, "default", sizeof(data->profile_name));
+    strncpy(data->apn, "internet", sizeof(data->apn));
+    strncpy(data->user_name, "user", sizeof(data->user_name));
+    strncpy(data->secret, "secret", sizeof(data->secret));
+    strncpy(data->reconnect_schedule, "10,60,600,3600,86400", sizeof(data->reconnect_schedule));
+    strncpy(data->validity, "234,15", sizeof(data->validity));
+    strncpy(data->ip_address, "192.0.2.10", sizeof(data->ip_address));
+    strncpy(data->prefix_length, "64", sizeof(data->prefix_length));
+    strncpy(data->subnet_mask, "255.255.255.0", sizeof(data->subnet_mask));
+    strncpy(data->gateway, "192.0.2.1", sizeof(data->gateway));
+    strncpy(data->primary_dns, "192.0.2.53", sizeof(data->primary_dns));
+    strncpy(data->secondary_dns, "192.0.2.54", sizeof(data->secondary_dns));
     data->vendor_ext.oid = ANJ_ID_INVALID;
     data->vendor_ext.iid = ANJ_ID_INVALID;
 }
@@ -427,7 +417,7 @@ static int res_write(anj_t *anj,
         } else if (riid != ANJ_ID_INVALID) {
             return ANJ_DM_ERR_METHOD_NOT_ALLOWED;
         }
-        if (anj_dm_write_string_chunked(value, text, APN_STR_MAX, NULL) != 0) {
+        if (anj_dm_write_string_chunked(value, text, STR_LEN_MAX, NULL) != 0) {
             return ANJ_DM_ERR_BAD_REQUEST;
         }
         return 0;

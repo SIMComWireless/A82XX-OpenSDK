@@ -23,7 +23,7 @@
 
 
 #define BEARER_OID 13
-#define BEARER_STR_MAX 100
+#define STR_LEN_MAX 64
 
 enum {
     RID_PREFERRED_BEARER = 0,
@@ -50,10 +50,10 @@ typedef struct {
     int64_t acceptable_rscp_umts;
     int64_t acceptable_rsrp_lte;
     int64_t acceptable_rssi_evdo;
-    char cell_lock_list[BEARER_STR_MAX];
-    char operator_list[BEARER_STR_MAX];
+    char cell_lock_list[STR_LEN_MAX];
+    char operator_list[STR_LEN_MAX];
     bool operator_list_mode;
-    char available_plmns[BEARER_STR_MAX];
+    char available_plmns[STR_LEN_MAX];
     anj_objlnk_value_t vendor_ext;
     int64_t acceptable_rsrp_nbiot;
     int64_t hpplmn_search_timer;
@@ -132,22 +132,12 @@ static const anj_dm_res_t RES[RID_COUNT] = {
     }
 };
 
-static void copy_str(char *dst, const char *src)
-{
-    size_t i;
-
-    for (i = 0; i + 1 < BEARER_STR_MAX && src[i] != '\0'; i++) {
-        dst[i] = src[i];
-    }
-    dst[i] = '\0';
-}
-
 static void set_defaults(bearer_selection_t *data)
 {
     memset(data, 0, sizeof(*data));
-    copy_str(data->cell_lock_list, "26201012340001");
-    copy_str(data->operator_list, "26001,26002");
-    copy_str(data->available_plmns, "26001,26002");
+    strncpy(data->cell_lock_list, "26201012340001", sizeof(data->cell_lock_list));
+    strncpy(data->operator_list, "26001,26002", sizeof(data->operator_list));
+    strncpy(data->available_plmns, "26001,26002", sizeof(data->available_plmns));
     data->vendor_ext.oid = ANJ_ID_INVALID;
     data->vendor_ext.iid = ANJ_ID_INVALID;
 }
@@ -265,7 +255,7 @@ static int res_write(anj_t *anj,
         if (riid != ANJ_ID_INVALID) {
             return ANJ_DM_ERR_METHOD_NOT_ALLOWED;
         }
-        if (anj_dm_write_string_chunked(value, text, BEARER_STR_MAX, NULL) != 0) {
+        if (anj_dm_write_string_chunked(value, text, STR_LEN_MAX, NULL) != 0) {
             return ANJ_DM_ERR_BAD_REQUEST;
         }
         return 0;
