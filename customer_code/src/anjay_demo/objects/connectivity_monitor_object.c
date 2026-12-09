@@ -7,6 +7,7 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -152,23 +153,6 @@ static const anj_dm_res_t RES[CM_RESOURCES_COUNT] = {
     }
 };
 
-static void copy_str(char *dst, size_t dst_size, const char *src)
-{
-    size_t i;
-
-    if (dst_size == 0) {
-        return;
-    }
-    i = 0;
-    if (src != NULL) {
-        while (i + 1 < dst_size && src[i] != '\0') {
-            dst[i] = src[i];
-            i++;
-        }
-    }
-    dst[i] = '\0';
-}
-
 static int get_signal_stats(int *rssi, int *rsrq, int *rssnr)
 {
     SCcpsiParm cpsi;
@@ -255,24 +239,33 @@ static int res_read(anj_t *anj,
             return ANJ_DM_ERR_NOT_FOUND;
         }
         return 0;
-    case CM_RES_RADIO_SIGNAL_STRENGTH:
-        value = 99;
-        get_signal_stats(&value, NULL, NULL);
-        out_value->int_value = value;
-        return 0;
-    case CM_RES_LINK_QUALITY:
-        value = 0;
-        get_signal_stats(NULL, &value, NULL);
-        out_value->int_value = value;
-        return 0;
+    case CM_RES_RADIO_SIGNAL_STRENGTH: {
+            int16_t rsrp = 99;
+            memset(&cpsi, 0, sizeof(cpsi));
+            if (sAPI_NetworkGetCpsi(&cpsi) == SC_NET_SUCCESS) {
+                rsrp = cpsi.Rsrp;
+            }
+            out_value->int_value = (int64_t)rsrp;
+            return 0;
+        }
+    case CM_RES_LINK_QUALITY: {
+            int16_t rsrq = 99;
+            memset(&cpsi, 0, sizeof(cpsi));
+            if (sAPI_NetworkGetCpsi(&cpsi) == SC_NET_SUCCESS) {
+                rsrq = cpsi.Rsrq;
+            }
+            out_value->int_value = (int64_t)rsrq;
+            return 0;
+        }
     case CM_RES_IP_ADDRESSES:
         if (riid != 0) {
             return ANJ_DM_ERR_NOT_FOUND;
         }
         memset(&cgpaddr, 0, sizeof(cgpaddr));
-        copy_str(cgpaddr.ipv4addr, sizeof(cgpaddr.ipv4addr), "NaN");
+        snprintf(cgpaddr.ipv4addr, sizeof(cgpaddr.ipv4addr), "%s", "NaN");
         sAPI_NetworkGetCgpaddr(CM_CID, &cgpaddr);
-        copy_str(g_ip_addr, sizeof(g_ip_addr), cgpaddr.ipv4addr);
+        snprintf(g_ip_addr, sizeof(g_ip_addr), "%.*s",
+                 (int) sizeof(cgpaddr.ipv4addr), cgpaddr.ipv4addr);
         out_value->bytes_or_string.data = g_ip_addr;
         return 0;
     case CM_RES_ROUTER_IP_ADDRESSES:
@@ -289,9 +282,10 @@ static int res_read(anj_t *anj,
             return ANJ_DM_ERR_NOT_FOUND;
         }
         memset(&cgdcont, 0, sizeof(cgdcont));
-        copy_str(cgdcont.ApnStr, sizeof(cgdcont.ApnStr), "NaN");
+        snprintf(cgdcont.ApnStr, sizeof(cgdcont.ApnStr), "%s", "NaN");
         sAPI_NetworkGetCgdcontByCid(CM_CID, &cgdcont);
-        copy_str(g_apn, sizeof(g_apn), cgdcont.ApnStr);
+        snprintf(g_apn, sizeof(g_apn), "%.*s",
+                 (int) sizeof(cgdcont.ApnStr), cgdcont.ApnStr);
         out_value->bytes_or_string.data = g_apn;
         return 0;
     case CM_RES_CELL_ID:
@@ -308,9 +302,9 @@ static int res_read(anj_t *anj,
         out_value->int_value = value;
         return 0;
     case CM_RES_SIGNAL_SNR:
-        value = 0;
-        get_signal_stats(NULL, NULL, &value);
-        out_value->int_value = value;
+        memset(&cpsi, 0, sizeof(cpsi));
+        sAPI_NetworkGetCpsi(&cpsi);
+        out_value->int_value = (int64_t)cpsi.SINR;
         return 0;
     case CM_RES_LAC:
         memset(&cpsi, 0, sizeof(cpsi));
