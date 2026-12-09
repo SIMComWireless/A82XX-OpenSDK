@@ -179,12 +179,14 @@ static int cmp_app_package_file_with_fs_file(void)
         LOG_ERROR("cannot open %s for reading", FW_IMAGE_PATH);
         return -2;
     }
+    LOG_INFO("FS file (%s) opened OK", FW_IMAGE_PATH);
 
     if (sAPI_AppPackageOpen(mode) != 0) {
         LOG_ERROR("cannot open app package");
         sAPI_fclose(fp);
         return -3;
     }
+    LOG_INFO("APP PKG file opened OK");
 
     read_total = 0;
     for (;;) {
@@ -210,6 +212,7 @@ static int cmp_app_package_file_with_fs_file(void)
 
         read_total += read_len;
     }
+    LOG_INFO("FS and APP PKG files are the same");
 
     sAPI_fclose(fp);
 
@@ -265,20 +268,15 @@ static int copy_image_to_package(void)
     }
     sAPI_fclose(fp);
 
-    memset(&info, 0, sizeof(info));
-    if (sAPI_AppPackageCrc(&info) != 0) {
-        LOG_ERROR("app package crc failed");
-        (void)sAPI_AppPackageClose();
-        return -2;
-    }
-
     if (sAPI_AppPackageClose() != 0) {
         LOG_ERROR("cannot close app package");
         return -1;
     }
 
-    if (cmp_app_package_file_with_fs_file() != 0) {
-        LOG_ERROR("comparing fs file and app pkg file failed");
+    memset(&info, 0, sizeof(info));
+    if (sAPI_AppPackageCrc(&info) != 0) {
+        LOG_ERROR("app package crc failed");
+        (void)sAPI_AppPackageClose();
         return -2;
     }
 
@@ -317,6 +315,11 @@ void fw_update_check(void)
                 &g_fu_entity,
                 copied == -2 ? ANJ_DM_FW_UPDATE_RESULT_INTEGRITY_FAILURE
                              : ANJ_DM_FW_UPDATE_RESULT_FAILED);
+
+        if (cmp_app_package_file_with_fs_file() != 0) {
+            LOG_ERROR("comparing fs file and app pkg file failed");
+        }
+
         return;
     }
 
