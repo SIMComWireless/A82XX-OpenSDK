@@ -4,13 +4,20 @@
  * Version 1.1, one instance. Resource ids 0..25 are contiguous, so each id
  * is also its index in the resource table. Multiple-instance resources keep
  * a single instance, riid 0. Strings hold short examples, because an empty
- * string is encoded with no payload and Leshan cannot decode that. Booleans
- * are false, integers and times are zero, and the vendor link is the LwM2M
- * null link. Writes update that stored copy and do not touch the modem.
+ * string is encoded with no payload and Leshan cannot decode that. The APN
+ * is read from PDP context 1, the same query the connectivity monitor uses.
+ * Authentication type, username and secret are separate resources on the
+ * CGAUTH record of PDP context 0. A read copies only that resource's field.
+ * A write stores the whole record, because the modem call replaces authtype,
+ * user and password together.
+ * Booleans are false, integers and times are zero, and the vendor link is
+ * the LwM2M null link. Other writes update the stored copy and do not touch
+ * the modem.
  */
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <anj/defs.h>
@@ -18,11 +25,28 @@
 #include <anj/dm/defs.h>
 #include <anj/utils.h>
 
+#include "simcom_network.h"
+
 #include "apn_connection_profile.h"
 
 
 #define APN_OID 11
 #define STR_LEN_MAX 64
+
+/* Authentication type defines */
+#define AUTH_TYPE_PAP_LWM2M 0
+#define AUTH_TYPE_CHAP_LWM2M 1
+#define AUTH_TYPE_PAP_OR_CHAP_LWM2M 2
+#define AUTH_TYPE_NONE_LWM2M 3
+
+#define AUTH_TYPE_PAP_OPENSDK 1
+#define AUTH_TYPE_CHAP_OPENSDK 2
+
+/* PDP context the APN is read from. */
+#define APN_CID 1
+
+/* PDP context CGAUTH (auth type, username, secret) is read and written on. */
+#define CGAUTH_CID 0
 
 enum {
     RID_PROFILE_NAME = 0,
@@ -250,18 +274,18 @@ static const anj_dm_res_t RES[RID_COUNT] = {
 static void set_defaults(apn_profile_t *data)
 {
     memset(data, 0, sizeof(*data));
-    strncpy(data->profile_name, "default", sizeof(data->profile_name));
-    strncpy(data->apn, "internet", sizeof(data->apn));
-    strncpy(data->user_name, "user", sizeof(data->user_name));
-    strncpy(data->secret, "secret", sizeof(data->secret));
-    strncpy(data->reconnect_schedule, "10,60,600,3600,86400", sizeof(data->reconnect_schedule));
-    strncpy(data->validity, "234,15", sizeof(data->validity));
-    strncpy(data->ip_address, "192.0.2.10", sizeof(data->ip_address));
-    strncpy(data->prefix_length, "64", sizeof(data->prefix_length));
-    strncpy(data->subnet_mask, "255.255.255.0", sizeof(data->subnet_mask));
-    strncpy(data->gateway, "192.0.2.1", sizeof(data->gateway));
-    strncpy(data->primary_dns, "192.0.2.53", sizeof(data->primary_dns));
-    strncpy(data->secondary_dns, "192.0.2.54", sizeof(data->secondary_dns));
+    snprintf(data->profile_name, sizeof(data->profile_name), "%s", "default");
+    snprintf(data->user_name, sizeof(data->user_name), "%s", "user");
+    snprintf(data->secret, sizeof(data->secret), "%s", "secret");
+    snprintf(data->reconnect_schedule, sizeof(data->reconnect_schedule), "%s",
+             "10,60,600,3600,86400");
+    snprintf(data->validity, sizeof(data->validity), "%s", "234,15");
+    snprintf(data->ip_address, sizeof(data->ip_address), "%s", "192.0.2.10");
+    snprintf(data->prefix_length, sizeof(data->prefix_length), "%s", "64");
+    snprintf(data->subnet_mask, sizeof(data->subnet_mask), "%s", "255.255.255.0");
+    snprintf(data->gateway, sizeof(data->gateway), "%s", "192.0.2.1");
+    snprintf(data->primary_dns, sizeof(data->primary_dns), "%s", "192.0.2.53");
+    snprintf(data->secondary_dns, sizeof(data->secondary_dns), "%s", "192.0.2.54");
     data->vendor_ext.oid = ANJ_ID_INVALID;
     data->vendor_ext.iid = ANJ_ID_INVALID;
 }
@@ -285,11 +309,19 @@ static char *string_value(anj_rid_t rid)
     case RID_PROFILE_NAME:
         return g_data.profile_name;
     case RID_APN:
+    {   
+        SCApnParm cgdcont;
+
+        memset(&cgdcont, 0, sizeof(cgdcont));
+        memset(g_data.apn, 0, sizeof(g_data.apn));
+
+        snprintf(cgdcont.ApnStr, sizeof(cgdcont.ApnStr), "%s", "NaN");
+        sAPI_NetworkGetCgdcontByCid(APN_CID, &cgdcont);
+        snprintf(g_data.apn, sizeof(g_data.apn), "%.*s",
+                (int) sizeof(cgdcont.ApnStr), cgdcont.ApnStr);
+
         return g_data.apn;
-    case RID_USER_NAME:
-        return g_data.user_name;
-    case RID_SECRET:
-        return g_data.secret;
+    }
     case RID_RECONNECT_SCHEDULE:
         return g_data.reconnect_schedule;
     case RID_VALIDITY:
@@ -355,8 +387,48 @@ static int res_read(anj_t *anj,
         out_value->bool_value = g_data.enable_status;
         return 0;
     case RID_AUTH_TYPE:
-        out_value->int_value = g_data.auth_type;
+    {
+        int cgauthcid = CGAUTH_CID;
+        int authtype = AUTH_TYPE_NONE_LWM2M;
+        SCCGAUTHParm cgauthParm = {0, 0, {0}, {0}};
+
+        if (sAPI_NetworkGetCgauth(&cgauthParm, cgauthcid) != SC_NET_SUCCESS) {
+            return ANJ_DM_ERR_INTERNAL;
+        }
+        g_data.auth_type = cgauthParm.authtype;
+
+        if (cgauthParm.authtype == AUTH_TYPE_PAP_OPENSDK) {
+            authtype = AUTH_TYPE_PAP_LWM2M;
+        } else if (cgauthParm.authtype == AUTH_TYPE_CHAP_OPENSDK) {
+            authtype = AUTH_TYPE_CHAP_LWM2M;
+        }
+        out_value->int_value = authtype;
         return 0;
+    }
+    case RID_USER_NAME:
+    {
+        SCCGAUTHParm cred = {0, 0, {0}, {0}};
+
+        if (sAPI_NetworkGetCgauth(&cred, CGAUTH_CID) != SC_NET_SUCCESS) {
+            return ANJ_DM_ERR_INTERNAL;
+        }
+        snprintf(g_data.user_name, sizeof(g_data.user_name), "%.*s",
+                 (int) sizeof(cred.user), cred.user);
+        out_value->bytes_or_string.data = g_data.user_name;
+        return 0;
+    }
+    case RID_SECRET:
+    {
+        SCCGAUTHParm cred = {0, 0, {0}, {0}};
+
+        if (sAPI_NetworkGetCgauth(&cred, CGAUTH_CID) != SC_NET_SUCCESS) {
+            return ANJ_DM_ERR_INTERNAL;
+        }
+        snprintf(g_data.secret, sizeof(g_data.secret), "%.*s",
+                 (int) sizeof(cred.passwd), cred.passwd);
+        out_value->bytes_or_string.data = g_data.secret;
+        return 0;
+    }
     case RID_CONN_EST_TIME:
         out_value->int_value = g_data.conn_est_time;
         return 0;
@@ -435,8 +507,66 @@ static int res_write(anj_t *anj,
         g_data.enable_status = value->bool_value;
         return 0;
     case RID_AUTH_TYPE:
+    {
+        SCCGAUTHParm auth;
+        auth.cid = CGAUTH_CID;
+        auth.authtype = value->int_value;
+        snprintf(auth.user, sizeof(auth.user), "%s", g_data.user_name);
+        snprintf(auth.passwd, sizeof(auth.passwd), "%s", g_data.secret);
+        if (sAPI_NetworkSetCgauth(&auth, 0) != SC_NET_SUCCESS) {
+            return ANJ_DM_ERR_INTERNAL;
+        }
         g_data.auth_type = value->int_value;
         return 0;
+    }
+    case RID_USER_NAME: {
+        bool last = false;
+        SCCGAUTHParm cred;
+
+        if (anj_dm_write_string_chunked(value, g_data.user_name,
+                                        sizeof(cred.user), &last) != 0) {
+            return ANJ_DM_ERR_BAD_REQUEST;
+        }
+        if (!last) {
+            return 0;
+        }
+
+        memset(&cred, 0, sizeof(cred));
+        if (sAPI_NetworkGetCgauth(&cred, CGAUTH_CID) != SC_NET_SUCCESS) {
+            cred.authtype = (UINT8) g_data.auth_type;
+            snprintf(cred.passwd, sizeof(cred.passwd), "%s", g_data.secret);
+        }
+        cred.cid = CGAUTH_CID;
+        snprintf(cred.user, sizeof(cred.user), "%s", g_data.user_name);
+        if (sAPI_NetworkSetCgauth(&cred, 0) != SC_NET_SUCCESS) {
+            return ANJ_DM_ERR_INTERNAL;
+        }
+        return 0;
+    }
+    case RID_SECRET: {
+        bool last = false;
+        SCCGAUTHParm cred;
+
+        if (anj_dm_write_string_chunked(value, g_data.secret,
+                                        sizeof(cred.passwd), &last) != 0) {
+            return ANJ_DM_ERR_BAD_REQUEST;
+        }
+        if (!last) {
+            return 0;
+        }
+
+        memset(&cred, 0, sizeof(cred));
+        if (sAPI_NetworkGetCgauth(&cred, CGAUTH_CID) != SC_NET_SUCCESS) {
+            cred.authtype = (UINT8) g_data.auth_type;
+            snprintf(cred.user, sizeof(cred.user), "%s", g_data.user_name);
+        }
+        cred.cid = CGAUTH_CID;
+        snprintf(cred.passwd, sizeof(cred.passwd), "%s", g_data.secret);
+        if (sAPI_NetworkSetCgauth(&cred, 0) != SC_NET_SUCCESS) {
+            return ANJ_DM_ERR_INTERNAL;
+        }
+        return 0;
+    }
     case RID_PDN_TYPE:
         g_data.pdn_type = value->int_value;
         return 0;
