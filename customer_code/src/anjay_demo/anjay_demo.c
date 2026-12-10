@@ -277,8 +277,7 @@ static void anjay_demo_task(void *args)
         if (g_start_req) {
             g_start_req = 0;
             compiler_barrier();
-            memcpy(ip, g_ip, sizeof(ip));
-            ip[sizeof(ip) - 1] = '\0';
+            snprintf(ip, sizeof(ip), "%s", g_ip);
 
             if (g_stop_req || session_start(ip) != 0) {
                 g_stop_req = 0;
@@ -362,7 +361,7 @@ static ret_msg_t anjay_start_cmd(op_t op, arg_t *argv, int argn)
         return ret;
     }
 
-    memcpy(g_ip, ip, strlen(ip) + 1);
+    snprintf(g_ip, sizeof(g_ip), "%s", ip);
     compiler_barrier();
     g_running = 1;
     g_start_req = 1;

@@ -104,11 +104,16 @@ static const anj_dm_res_t RES[DEV_RESOURCES_COUNT] = {
 
 static void set_defaults(device_data_t *data)
 {
-    strcpy(data->manufacturer, DEVICE_OBJECT_DEFAULT_MANUFACTURER);
-    strcpy(data->model_number, DEVICE_OBJECT_DEFAULT_MODEL_NUMBER);
-    strcpy(data->serial_number, DEVICE_OBJECT_DEFAULT_SERIAL_NUMBER);
-    strcpy(data->firmware_version, DEVICE_OBJECT_DEFAULT_FIRMWARE_VERSION);
-    strcpy(data->timezone, DEVICE_OBJECT_DEFAULT_TIMEZONE);
+    snprintf(data->manufacturer, sizeof(data->manufacturer), "%s",
+             DEVICE_OBJECT_DEFAULT_MANUFACTURER);
+    snprintf(data->model_number, sizeof(data->model_number), "%s",
+             DEVICE_OBJECT_DEFAULT_MODEL_NUMBER);
+    snprintf(data->serial_number, sizeof(data->serial_number), "%s",
+             DEVICE_OBJECT_DEFAULT_SERIAL_NUMBER);
+    snprintf(data->firmware_version, sizeof(data->firmware_version), "%s",
+             DEVICE_OBJECT_DEFAULT_FIRMWARE_VERSION);
+    snprintf(data->timezone, sizeof(data->timezone), "%s",
+             DEVICE_OBJECT_DEFAULT_TIMEZONE);
 }
 
 static int is_leap(int year)

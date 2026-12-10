@@ -12,6 +12,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <anj/defs.h>
@@ -135,9 +136,12 @@ static const anj_dm_res_t RES[RID_COUNT] = {
 static void set_defaults(bearer_selection_t *data)
 {
     memset(data, 0, sizeof(*data));
-    strncpy(data->cell_lock_list, "26201012340001", sizeof(data->cell_lock_list));
-    strncpy(data->operator_list, "26001,26002", sizeof(data->operator_list));
-    strncpy(data->available_plmns, "26001,26002", sizeof(data->available_plmns));
+    snprintf(data->cell_lock_list, sizeof(data->cell_lock_list), "%s",
+             "26201012340001");
+    snprintf(data->operator_list, sizeof(data->operator_list), "%s",
+             "26001,26002");
+    snprintf(data->available_plmns, sizeof(data->available_plmns), "%s",
+             "26001,26002");
     data->vendor_ext.oid = ANJ_ID_INVALID;
     data->vendor_ext.iid = ANJ_ID_INVALID;
 }

@@ -7,6 +7,7 @@
  * FsSwitchDir, AppPackageOpen/Write/Close, AppPackageCrc, then SysReset.
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #include <anj/defs.h>
@@ -50,7 +51,7 @@ static int switch_image_dir(const char *path)
     if (len >= sizeof(name)) {
         return -1;
     }
-    memcpy(name, path, len + 1);
+    snprintf(name, sizeof(name), "%s", path);
     if (sAPI_FsSwitchDir(name, DIR_C_TO_SIMDIR) != 0) {
         return -1;
     }
